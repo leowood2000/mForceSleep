@@ -19,10 +19,20 @@ public class MainActivity extends Activity {
     private TextView total,elapsed;
     private Button enter,exit,refresh;
     private boolean running, resumed, refreshPending;
-    private String previousStatus="";
-    private final Runnable tick=()->{
-        if(resumed && interactive()) run("auto");
-    };
+    private String displayedRows;
+    private void primary(Button button,int color){
+        button.setTextSize(19);
+        strong(button);
+        button.setTextColor(0xffffffff);
+        button.setMinHeight(dp(56));
+        button.setBackgroundTintList(null);
+        GradientDrawable shape=new GradientDrawable();
+        shape.setCornerRadius(dp(15));
+        shape.setColor(android.content.res.ColorStateList.valueOf(color));
+        button.setBackground(new android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(0x44ffffff),shape,null));
+        button.setLayoutParams(new LinearLayout.LayoutParams(-1,dp(58)));
+    }
     private boolean interactive(){
         return getSystemService(android.os.PowerManager.class).isInteractive();
     }
@@ -48,11 +58,17 @@ public class MainActivity extends Activity {
         LinearLayout top=box(root,INK);
         state=label(top,"正在检查模块…",22,0xffffffff);
         details=label(top,"",14,0xffd2e2f7);
-        refresh=button(top,"刷新状态与记录","status");
+        refresh=button(top,"手动刷新","status");
+        refresh.setTextColor(0xffc4e0ff);
+        refresh.setBackgroundColor(0xff25425f);
+        refresh.setTextSize(15);
         sim=label(top,"foreignSim=—",17,0xffffffff);
         LinearLayout actions=box(root,0xffffffff);
         enter=button(actions,"立即进入小米睡眠","enter");
-        exit=button(actions,"恢复正常状态","exit");
+        primary(enter,0xff1557d6);
+        exit=button(actions,"手动恢复正常状态","exit");
+        primary(exit,0xffa54212);
+        exit.setVisibility(View.GONE);
         label(actions,"会息屏，可能断网并暂停定位。亮屏后由系统恢复。",13,SUB);
         LinearLayout log=box(root,0xffffffff);
         strong(label(log,"最近 10 次睡眠",19,INK));
@@ -79,7 +95,6 @@ public class MainActivity extends Activity {
     }
     @Override protected void onPause(){
         resumed=false;
-        state.removeCallbacks(tick);
         super.onPause();
     }
     private History cached(){
@@ -104,6 +119,9 @@ public class MainActivity extends Activity {
         return (sec>=60?sec/60+"分":"")+sec%60+"秒";
     }
     private void render(History h){
+        String rows=h.save();
+        if(rows.equals(displayedRows))return;
+        displayedRows=rows;
         list.removeAllViews();
         int sum=0,count=0;long millis=0;
         for(History.Session r:h.rows.values()){
@@ -135,25 +153,24 @@ public class MainActivity extends Activity {
     }
     private void run(String action){
         if(running)return;
-        state.removeCallbacks(tick);
-        final boolean auto=action.equals("auto");
         final boolean control=action.equals("enter")||action.equals("exit");
         running=true;enter.setEnabled(false);exit.setEnabled(false);refresh.setEnabled(false);
-        if(!auto)state.setText(control?"正在切换…":"正在检查…");
+        if(control)state.setText("正在切换…");
         new Thread(()->{
             String info="",dump="",note="";
             History history=cached();
             try{
-                if(!auto && !shell("id -u").trim().equals("0"))throw new IOException("未获得 Root 权限");
+                if(!shell("id -u").trim().equals("0"))throw new IOException("未获得 Root 权限");
                 info=shell(DUMP+"--mfs-status");
-                if(info.contains("MFS hook=ready")&&!info.contains("busy=true")&&control){
+                if(control && info.contains("MFS hook=ready") && !info.contains("busy=true")
+                        && action.equals("exit")==info.contains("asleep=true")){
                     if(action.equals("enter"))shell("input keyevent 223");
                     String response=shell(DUMP+"--mfs-"+action);
                     Thread.sleep(1200);
                     info=shell(DUMP+"--mfs-status");
                     if(!response.contains("MFS QUEUED")||action.equals("enter")!=info.contains("asleep=true"))note="\n操作未确认，请刷新状态";
                 }
-                if(!action.equals("enter") && interactive() && (!auto || !previousStatus.equals(info))){
+                if(!action.equals("enter") && interactive()){
                     dump=shell(DUMP+"| grep -E 'applySleepConfig|restoreSleepConfig' || true");
                     if(history.scan(dump)){
                         Process p=process("dumpsys batterystats --checkin --history | grep ',h,'");
@@ -173,16 +190,18 @@ public class MainActivity extends Activity {
                 String result=History.foreignSim(status);
                 sim.setText("foreignSim="+result);
                 sim.setTextColor(result.equals("0")?0xff85efc7:result.equals("—")?0xffd2e2f7:0xffffb284);
-                if(!auto || !previousStatus.equals(status))render(history);
-                previousStatus=status;
-                enter.setEnabled(ready&&!busy&&!asleep);exit.setEnabled(ready&&!busy);
+                render(history);
+                boolean recover=ready && asleep;
+                enter.setVisibility(recover?View.GONE:View.VISIBLE);
+                exit.setVisibility(recover?View.VISIBLE:View.GONE);
+                enter.setEnabled(ready&&!busy&&!recover);
+                enter.setAlpha(enter.isEnabled()?1f:0.45f);
+                exit.setEnabled(recover&&!busy);
                 running=false;refresh.setEnabled(true);
-                boolean poll=resumed && interactive() && ready;
-                refresh.setText(poll?"自动刷新中 · 立即刷新":"刷新状态与记录");
                 if(resumed && refreshPending){
                     refreshPending=false;
                     run("status");
-                }else if(poll)state.postDelayed(tick,5000L);
+                }
             });
         }).start();
     }
