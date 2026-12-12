@@ -21,10 +21,9 @@ public class HistoryTest {
         assert !h.rows.lastEntry().getValue().known();
         History restored=new History();restored.load(h.save());restored.scan(s.toString());
         assert restored.save().equals(h.save());
-        assert History.risk("46000,21401","46000,").startsWith("风险");
-        assert History.risk("46000,","46000,").startsWith("当前");
-        assert History.risk("46000,","21401,").startsWith("风险");
-        assert History.risk(",","").contains("无法判断");
+        assert History.foreignSim("SleepState={isUserOff=false foreignSim=0 net=0}").equals("0");
+        assert History.foreignSim("SleepState={foreignSim=1 net=0}").equals("1");
+        assert History.foreignSim("not ready").equals("—");
         System.out.println("HistoryTest OK");
     }
 }

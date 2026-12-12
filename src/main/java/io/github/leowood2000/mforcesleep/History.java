@@ -91,15 +91,8 @@ final class History {
         }
         for(Session r:pending)if(!r.known())r.from=-1;
     }
-    static String risk(String sim,String net){
-        if(sim.trim().isEmpty()||sim.replace(",","").isEmpty())return "未读到 SIM 运营商，无法判断";
-        String[] cards=sim.split(",",-1), networks=net.split(",",-1);
-        for(int i=0;i<cards.length;i++){
-            if(cards[i].isEmpty())continue;
-            if(!cards[i].startsWith("460"))return "风险 · 卡槽 "+(i+1)+" 被识别为外卡";
-            if(i<networks.length && !networks[i].isEmpty() && !networks[i].startsWith("460"))
-                return "风险 · 卡槽 "+(i+1)+" 使用境外网络";
-        }
-        return "当前未发现外卡或境外网络";
+    static String foreignSim(String status){
+        Matcher m=Pattern.compile("SleepState=[^\\r\\n]*?\\bforeignSim=(\\d+)\\b").matcher(status);
+        return m.find()?m.group(1):"—";
     }
 }

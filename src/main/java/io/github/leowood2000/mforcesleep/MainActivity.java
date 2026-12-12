@@ -8,13 +8,11 @@ import android.widget.*;
 import java.io.*;
 import java.time.*;
 import java.time.format.DateTimeFormatter;
-import java.util.regex.*;
 
 public class MainActivity extends Activity {
     private static final String DUMP="dumpsys activity service com.miui.powerkeeper/.statemachine.PowerStateMachineService ";
     private static final int INK=0xff12243b, SUB=0xff475d77, GREEN=0xff006c54, ALERT=0xffa54212;
-    private static final Pattern CHECK=Pattern.compile("(\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d).*reason=enter_night.*foreignSim=(\\d+) foreignNet=(\\d+)");
-    private TextView state,details,sim,slots,previous,summary;
+    private TextView state,details,sim,summary;
     private LinearLayout list;
     private Button enter,exit,refresh;
     private boolean running;
@@ -41,11 +39,7 @@ public class MainActivity extends Activity {
         state=label(top,"正在检查模块…",22,0xffffffff);
         details=label(top,"",14,0xffd2e2f7);
         refresh=button(top,"刷新状态与记录","status");
-        LinearLayout card=box(root,0xffffffff);
-        label(card,"23:00 睡眠检查  /  SIM 卡",14,SUB);
-        sim=label(card,"正在读取…",18,INK);
-        slots=label(card,"",14,SUB);
-        previous=label(card,"",13,SUB);
+        sim=label(top,"foreignSim=—",17,0xffffffff);
         LinearLayout actions=box(root,0xffffffff);
         enter=button(actions,"立即进入小米睡眠","enter");
         exit=button(actions,"恢复正常状态","exit");
@@ -55,7 +49,7 @@ public class MainActivity extends Activity {
         summary=label(log,"",16,GREEN);
         list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);log.addView(list);
         label(log,"按 PowerKeeper 进入和恢复记录配对，含自动和手动睡眠。时长不代表 CPU 深睡时间。耗电按系统整数电量估算，充电、回升或数据不全的记录不计入累计。",13,SUB);
-        label(root,"首次使用请在 LSPosed 启用模块，仅勾选「电量与性能」，重启后授予 Root。",13,SUB);
+        label(root,"已有可用 Hook 时只需授权 Root。请勿同时启用两个版本的模块。",13,SUB);
         setContentView(scroll);render(cached());
     }
     @Override protected void onResume(){super.onResume();run("status");}
@@ -78,27 +72,12 @@ public class MainActivity extends Activity {
         }
         summary.setText(h.rows.isEmpty()?"还没有可配对的睡眠记录":h.rows.size()+" 次  ·  "+seconds/3600+" 小时 "+seconds/60%60+" 分 "+seconds%60+" 秒\n"+(count==0?"累计耗电未知":"累计耗电 "+sum+"%（计入 "+count+" 次）"));
     }
-    private static String at(String[] a,int i){return i>=a.length||a[i].isEmpty()?"空":a[i];}
-    private void cards(String raw,String dump){
-        String[] values=raw.split("\n",-1);
-        if(values.length<2){sim.setText("无法读取 SIM 状态");sim.setTextColor(ALERT);slots.setText("");previous.setText("");return;}
-        String risk=History.risk(values[0],values[1]);
-        sim.setText(risk);sim.setTextColor(risk.startsWith("当前")?GREEN:ALERT);
-        String[] a=values[0].split(",",-1),b=values[1].split(",",-1);
-        StringBuilder text=new StringBuilder();
-        for(int i=0;i<Math.max(a.length,b.length);i++)
-            text.append("卡槽 ").append(i+1).append("    SIM ").append(at(a,i)).append("    网络 ").append(at(b,i)).append('\n');
-        slots.setText(text+"仅预判外卡条件。空值不计入，停用卡槽若仍返回非 460 代码，也可能阻止自动睡眠。");
-        Matcher m=CHECK.matcher(dump);String last="暂无 PowerKeeper 检查记录";
-        while(m.find())last="上次检查 "+m.group(1).replace('T',' ')+"\n外卡 "+m.group(2)+"  ·  境外网络 "+m.group(3)+"（含手动触发）";
-        previous.setText(last);
-    }
     private void run(String action){
         if(running)return;
         running=true;enter.setEnabled(false);exit.setEnabled(false);refresh.setEnabled(false);
-        state.setText("正在检查…");details.setText("");sim.setText("正在读取…");slots.setText("");previous.setText("");
+        state.setText("正在检查…");details.setText("");sim.setText("foreignSim=—");
         new Thread(()->{
-            String info="",raw="",dump="",note="";
+            String info="",dump="",note="";
             History history=cached();
             try{
                 if(!shell("id -u").trim().equals("0"))throw new IOException("未获得 Root 权限");
@@ -110,8 +89,7 @@ public class MainActivity extends Activity {
                     info=shell(DUMP+"--mfs-status");
                     if(!response.contains("MFS QUEUED")||action.equals("enter")!=info.contains("asleep=true"))note="\n操作未确认，请刷新状态";
                 }
-                raw=shell("getprop gsm.sim.operator.numeric; getprop gsm.operator.numeric");
-                dump=shell(DUMP+"| grep -E 'applySleepConfig|restoreSleepConfig|reason=enter_night' || true");
+                dump=shell(DUMP+"| grep -E 'applySleepConfig|restoreSleepConfig' || true");
                 if(history.scan(dump)){
                     Process p=process("dumpsys batterystats --checkin --history | grep ',h,'");
                     try(BufferedReader reader=new BufferedReader(new InputStreamReader(p.getInputStream()))){
@@ -120,13 +98,16 @@ public class MainActivity extends Activity {
                 }
                 getPreferences(0).edit().putString("rows",history.save()).apply();
             }catch(Exception e){note="\n读取未完成，请检查 Root 授权和系统服务";}
-            final String status=info,props=raw,events=dump,msg=note;
+            final String status=info,msg=note;
             runOnUiThread(()->{
                 if(isDestroyed())return;
                 boolean ready=status.contains("MFS hook=ready"),busy=status.contains("busy=true"),asleep=status.contains("asleep=true");
                 state.setText(!ready?"模块未就绪":busy?"正在切换":asleep?"睡眠策略生效中":"当前未进入睡眠");
                 details.setText((ready?"Root 已授权  ·  模块已加载":"请核对 Root 和 LSPosed 作用域")+"  ·  "+stamp(System.currentTimeMillis(),"HH:mm:ss")+msg);
-                cards(props,events);render(history);
+                String result=History.foreignSim(status);
+                sim.setText("foreignSim="+result);
+                sim.setTextColor(result.equals("0")?0xff85efc7:result.equals("—")?0xffd2e2f7:0xffffb284);
+                render(history);
                 enter.setEnabled(ready&&!busy&&!asleep);exit.setEnabled(ready&&!busy);
                 running=false;refresh.setEnabled(true);
             });
