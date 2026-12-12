@@ -4,6 +4,19 @@ Manually activate Xiaomi PowerKeeper’s nighttime sleep policy during the day.
 
 在白天一键息屏，触发小米「电量与性能」的夜间睡眠策略。亮屏后由系统恢复。睡眠期间可能断网，影响实时消息和无线 ADB。
 
+## 界面预览 · v0.6
+
+REDMI K80 Pro 实机截图。当前界面对应 [v0.6 源码](https://github.com/leowood2000/mForceSleep/tree/c6ed62a)，已发布的 v0.2 界面不同。
+
+<p align="center">
+  <img src="screenshots/home-v0.6.png" width="42%" alt="主页：模块状态、外卡判定和进入睡眠按钮">
+  <img src="screenshots/history-v0.6.jpg" width="42%" alt="睡眠记录：累计耗电、总时长和每次电量变化">
+</p>
+
+- **当前状态**　打开应用或返回前台时读取 PowerKeeper 状态，也可以手动刷新。亮屏后若系统仍报告睡眠中，应用会再确认一次，必要时显示“手动恢复正常状态”。
+- **外卡判定**　`foreignSim` 显示 PowerKeeper 返回的外卡计数。0 表示未识别到外卡，1 表示识别到一张，横线表示未取得结果。该值不保证今晚一定进入睡眠。
+- **最近 10 次睡眠**　根据系统日志配对进入和恢复时间，包含手动与自动睡眠。总时长统计全部记录。累计耗电按每次起止电量百分比之差相加，排除充电、电量回升和数据不全的记录。0% 表示整数电量未下降。记录时长代表策略生效时间，无法据此确定 CPU 深睡时长。
+
 ## 适配范围
 
 实验项目。原型在 REDMI K80 Pro、OS2.0.15.0.VOMCNXM、Android 15、PowerKeeper 4.2.00、KernelSU 和 LSPosed 2.1.0 上验证过进入和亮屏恢复。未测长期省电效果。其他版本内部消息编号可能不同，请勿盲用。
@@ -66,8 +79,8 @@ Manually activate Xiaomi PowerKeeper’s nighttime sleep policy during the day.
 ## 使用
 
 1. 安装 APK，在 LSPosed 中启用，只勾选电量与性能（com.miui.powerkeeper），重启设备。
-2. 在 Root 管理器中授权 mForceSleep。刷新状态出现 hook=ready 后点击「立即进入小米睡眠」。
-3. 亮屏退出，必要时点击「恢复正常状态」。卸载前先恢复并关闭模块。
+2. 在 Root 管理器中授权 mForceSleep。确认模块已加载后，点击「立即进入小米睡眠」。
+3. 亮屏后系统自动恢复。若仍显示睡眠中，请刷新状态，必要时使用手动恢复按钮。卸载前先恢复并关闭模块。
 
 公开版包名为 io.github.leowood2000.mforcesleep。旧版原型用户请先停用旧模块，避免重复加载。
 
