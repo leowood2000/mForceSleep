@@ -90,11 +90,17 @@ public class MainActivity extends Activity {
     @Override protected void onResume(){
         super.onResume();
         resumed=true;
+        exit.setVisibility(View.GONE);
+        enter.setVisibility(View.VISIBLE);
+        enter.setEnabled(false);
+        enter.setAlpha(0.45f);
+        refresh.setEnabled(false);
+        state.setText("正在确认状态…");
         if(running)refreshPending=true;
-        else run("status");
+        else run("resume");
     }
     @Override protected void onPause(){
-        resumed=false;
+        resumed=false;refreshPending=false;
         super.onPause();
     }
     private History cached(){
@@ -160,6 +166,8 @@ public class MainActivity extends Activity {
             String info="",dump="",note="";
             History history=cached();
             try{
+                // The activity can resume before PowerKeeper handles screen_on.
+                if(action.equals("resume"))Thread.sleep(700);
                 if(!shell("id -u").trim().equals("0"))throw new IOException("未获得 Root 权限");
                 info=shell(DUMP+"--mfs-status");
                 if(control && info.contains("MFS hook=ready") && !info.contains("busy=true")
@@ -169,6 +177,11 @@ public class MainActivity extends Activity {
                     Thread.sleep(1200);
                     info=shell(DUMP+"--mfs-status");
                     if(!response.contains("MFS QUEUED")||action.equals("enter")!=info.contains("asleep=true"))note="\n操作未确认，请刷新状态";
+                }
+                if(interactive() && (info.contains("asleep=true") || info.contains("busy=true"))){
+                    info="";
+                    Thread.sleep(1200);
+                    info=shell(DUMP+"--mfs-status");
                 }
                 if(!action.equals("enter") && interactive()){
                     dump=shell(DUMP+"| grep -E 'applySleepConfig|restoreSleepConfig' || true");
@@ -184,6 +197,13 @@ public class MainActivity extends Activity {
             final String status=info,msg=note;
             runOnUiThread(()->{
                 if(isDestroyed())return;
+                running=false;
+                if(!resumed)return;
+                if(refreshPending){
+                    refreshPending=false;
+                    run("resume");
+                    return;
+                }
                 boolean ready=status.contains("MFS hook=ready"),busy=status.contains("busy=true"),asleep=status.contains("asleep=true");
                 state.setText(!ready?"模块未就绪":busy?"正在切换":asleep?"睡眠策略生效中":"当前未进入睡眠");
                 details.setText((ready?"Root 已授权  ·  模块已加载":"请核对 Root 和 LSPosed 作用域")+"  ·  "+stamp(System.currentTimeMillis(),"HH:mm:ss")+msg);
@@ -191,17 +211,13 @@ public class MainActivity extends Activity {
                 sim.setText("foreignSim="+result);
                 sim.setTextColor(result.equals("0")?0xff85efc7:result.equals("—")?0xffd2e2f7:0xffffb284);
                 render(history);
-                boolean recover=ready && asleep;
+                boolean recover=ready && asleep && !busy && interactive();
                 enter.setVisibility(recover?View.GONE:View.VISIBLE);
                 exit.setVisibility(recover?View.VISIBLE:View.GONE);
                 enter.setEnabled(ready&&!busy&&!recover);
                 enter.setAlpha(enter.isEnabled()?1f:0.45f);
                 exit.setEnabled(recover&&!busy);
-                running=false;refresh.setEnabled(true);
-                if(resumed && refreshPending){
-                    refreshPending=false;
-                    run("status");
-                }
+                refresh.setEnabled(true);
             });
         }).start();
     }
