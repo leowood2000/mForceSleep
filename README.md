@@ -10,7 +10,6 @@ REDMI K80 Pro 实机截图。当前界面对应 [v0.6 源码](https://github.com
 
 <p align="center">
   <img src="screenshots/home-v0.6.png" width="42%" alt="主页：模块状态、外卡判定和进入睡眠按钮">
-  <img src="screenshots/history-v0.6.jpg" width="42%" alt="睡眠记录：累计耗电、总时长和每次电量变化">
 </p>
 
 - **当前状态**　打开应用或返回前台时读取 PowerKeeper 状态，也可以手动刷新。亮屏后若系统仍报告睡眠中，应用会再确认一次，必要时显示“手动恢复正常状态”。
