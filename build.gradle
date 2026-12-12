@@ -11,8 +11,8 @@ android {
         applicationId 'io.github.leowood2000.mforcesleep'
         minSdk 26
         targetSdk 32
-        versionCode 3
-        versionName '0.3'
+        versionCode 4
+        versionName '0.4'
     }
 }
 dependencies { compileOnly 'de.robv.android.xposed:api:82' }
