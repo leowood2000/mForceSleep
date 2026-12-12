@@ -6,7 +6,7 @@ Manually activate Xiaomi PowerKeeper’s nighttime sleep policy during the day.
 
 ## 界面预览 · v0.6
 
-REDMI K80 Pro 实机截图。当前界面对应 [v0.6 源码](https://github.com/leowood2000/mForceSleep/tree/c6ed62a)，已发布的 v0.2 界面不同。
+REDMI K80 Pro 实机截图。[下载 v0.6](https://github.com/leowood2000/mForceSleep/releases/download/6-0.6/mForceSleep.apk) · [查看源码](https://github.com/leowood2000/mForceSleep/tree/6-0.6)
 
 <p align="center">
   <img src="screenshots/home-v0.6.png" width="42%" alt="主页：模块状态、外卡判定和进入睡眠按钮">
@@ -81,7 +81,7 @@ REDMI K80 Pro 实机截图。当前界面对应 [v0.6 源码](https://github.com
 2. 在 Root 管理器中授权 mForceSleep。确认模块已加载后，点击「立即进入小米睡眠」。
 3. 亮屏后系统自动恢复。若仍显示睡眠中，请刷新状态，必要时使用手动恢复按钮。卸载前先恢复并关闭模块。
 
-公开版包名为 io.github.leowood2000.mforcesleep。旧版原型用户请先停用旧模块，避免重复加载。
+公开版包名为 io.github.leowood2000.mforcesleep。
 
 ## 工作原理
 
