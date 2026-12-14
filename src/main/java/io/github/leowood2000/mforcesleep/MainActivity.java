@@ -17,7 +17,7 @@ public class MainActivity extends Activity {
     private TextView state,details,sim,summary;
     private LinearLayout list;
     private TextView total,elapsed;
-    private Button enter,exit,refresh,reset;
+    private Button enter,exit,refresh;
     private boolean running, resumed, refreshPending;
     private String displayedRows;
     private void primary(Button button,int color){
@@ -62,16 +62,7 @@ public class MainActivity extends Activity {
         refresh.setTextColor(0xffc4e0ff);
         refresh.setBackgroundColor(0xff25425f);
         refresh.setTextSize(15);
-        LinearLayout row=new LinearLayout(this);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        top.addView(row);
-        sim=label(row,"foreignSim=—",17,0xffffffff);
-        sim.setLayoutParams(new LinearLayout.LayoutParams(-2,-2));
-        reset=button(row,"复位","reset");
-        reset.setLayoutParams(new LinearLayout.LayoutParams(dp(82),dp(48)));
-        reset.setTextColor(0xffc4e0ff);
-        reset.setBackgroundColor(0xff25425f);
-        reset.setVisibility(View.GONE);
+        sim=label(top,"foreignSim=—",17,0xffffffff);
         LinearLayout actions=box(root,0xffffffff);
         enter=button(actions,"立即进入小米睡眠","enter");
         primary(enter,0xff1557d6);
@@ -169,7 +160,7 @@ public class MainActivity extends Activity {
     private void run(String action){
         if(running)return;
         final boolean control=action.equals("enter")||action.equals("exit");
-        running=true;reset.setEnabled(false);enter.setEnabled(false);exit.setEnabled(false);refresh.setEnabled(false);
+        running=true;enter.setEnabled(false);exit.setEnabled(false);refresh.setEnabled(false);
         if(control)state.setText("正在切换…");
         new Thread(()->{
             String info="",dump="",note="";
@@ -179,12 +170,6 @@ public class MainActivity extends Activity {
                 if(action.equals("resume"))Thread.sleep(700);
                 if(!shell("id -u").trim().equals("0"))throw new IOException("未获得 Root 权限");
                 info=shell(DUMP+"--mfs-status");
-                if(action.equals("reset") && info.contains("MFS hook=ready") && History.foreignSim(info).equals("1")){
-                    String ack=shell(DUMP+"--mfs-reset");
-                    info=shell(DUMP+"--mfs-status");
-                    note=ack.contains("MFS RESET OK") && History.foreignSim(info).equals("0")
-                        ?"\n外卡计数已复位":"\n复位未确认，请刷新或重新加载模块";
-                }
                 if(control && info.contains("MFS hook=ready") && !info.contains("busy=true")
                         && action.equals("exit")==info.contains("asleep=true")){
                     if(action.equals("enter"))shell("input keyevent 223");
@@ -224,8 +209,6 @@ public class MainActivity extends Activity {
                 details.setText((ready?"Root 已授权  ·  模块已加载":"请核对 Root 和 LSPosed 作用域")+"  ·  "+stamp(System.currentTimeMillis(),"HH:mm:ss")+msg);
                 String result=History.foreignSim(status);
                 sim.setText("foreignSim="+result);
-                reset.setVisibility(ready && result.equals("1") ? View.VISIBLE : View.GONE);
-                reset.setEnabled(!busy && !asleep);
                 sim.setTextColor(result.equals("0")?0xff85efc7:result.equals("—")?0xffd2e2f7:0xffffb284);
                 render(history);
                 boolean recover=ready && asleep && !busy && interactive();

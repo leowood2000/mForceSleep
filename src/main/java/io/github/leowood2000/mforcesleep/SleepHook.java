@@ -41,22 +41,6 @@ public class SleepHook implements IXposedHookLoadPackage {
                         out.println("SleepState=" + XposedHelpers.getObjectField(controller, "mSleepState"));
                         return;
                     }
-                    if (command.equals("--mfs-reset")) {
-                        Handler h = (Handler) XposedHelpers.getObjectField(controller, "mHandler");
-                        java.util.concurrent.FutureTask<Boolean> task = new java.util.concurrent.FutureTask<>(() -> {
-                            if (busy || Boolean.TRUE.equals(XposedHelpers.callMethod(controller, "isInSleep"))) return false;
-                            Object state = XposedHelpers.getObjectField(controller, "mSleepState");
-                            if (XposedHelpers.getIntField(state, "foreignSim") != 1) return false;
-                            XposedHelpers.setIntField(state, "foreignSim", 0);
-                            return XposedHelpers.getIntField(state, "foreignSim") == 0;
-                        });
-                        if (android.os.Looper.myLooper() == h.getLooper()) task.run();
-                        else if (!h.post(task)) { out.println("MFS RESET unavailable"); return; }
-                        try {
-                            out.println(task.get(2, java.util.concurrent.TimeUnit.SECONDS) ? "MFS RESET OK" : "MFS RESET skipped");
-                        } finally { task.cancel(false); }
-                        return;
-                    }
                     if (!command.equals("--mfs-enter") && !command.equals("--mfs-exit")) {
                         out.println("MFS ERROR: 未知命令"); return;
                     }

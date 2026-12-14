@@ -1,18 +1,12 @@
 # mForceSleep
 
-## 0.7 手动复位
-
-当 PowerKeeper 显示 `foreignSim=1`，可在清醒且未切换状态时点击旁边的「复位」。只清零当次外卡计数，保留网络判断。下次系统检测仍可能重新计数。
-
-**升级提示** 0.7 与 0.6 签名不同，无法直接覆盖。请先保存需要的历史记录，退出睡眠并停用旧模块，再卸载重装并重新配置 Root 和 LSPosed。
-
 Manually activate Xiaomi PowerKeeper’s nighttime sleep policy during the day.
 
 在白天一键息屏，触发小米「电量与性能」的夜间睡眠策略。亮屏后由系统恢复。睡眠期间可能断网，影响实时消息和无线 ADB。
 
 ## 界面预览 · v0.6
 
-REDMI K80 Pro 实机截图。[下载 v0.7](https://github.com/leowood2000/mForceSleep/releases/download/7-0.7/mForceSleep.apk) · [查看源码](https://github.com/leowood2000/mForceSleep/tree/7-0.7)
+REDMI K80 Pro 实机截图。[下载 v0.6](https://github.com/leowood2000/mForceSleep/releases/download/6-0.6/mForceSleep.apk) · [查看源码](https://github.com/leowood2000/mForceSleep/tree/6-0.6)
 
 <p align="center">
   <img src="screenshots/home-v0.6.png" width="42%" alt="主页：模块状态、外卡判定和进入睡眠按钮">
