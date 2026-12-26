@@ -171,6 +171,7 @@ public class MainActivity extends Activity {
                 if(!shell("id -u").trim().equals("0"))throw new IOException("未获得 Root 权限");
                 info=shell(DUMP+"--mfs-status");
                 if(control && info.contains("MFS hook=ready") && !info.contains("busy=true")
+                        && (action.equals("exit") || info.contains("nightGuard=ready"))
                         && action.equals("exit")==info.contains("asleep=true")){
                     if(action.equals("enter"))shell("input keyevent 223");
                     String response=shell(DUMP+"--mfs-"+action);
@@ -205,8 +206,10 @@ public class MainActivity extends Activity {
                     return;
                 }
                 boolean ready=status.contains("MFS hook=ready"),busy=status.contains("busy=true"),asleep=status.contains("asleep=true");
+                boolean guarded=status.contains("nightGuard=ready");
                 state.setText(!ready?"模块未就绪":busy?"正在切换":asleep?"睡眠策略生效中":"当前未进入睡眠");
-                details.setText((ready?"Root 已授权  ·  模块已加载":"请核对 Root 和 LSPosed 作用域")+"  ·  "+stamp(System.currentTimeMillis(),"HH:mm:ss")+msg);
+                String hook=!ready?"请核对 Root 和 LSPosed 作用域":guarded?"Root 已授权  ·  夜间保护已加载":"旧模块仍在运行，请重启手机";
+                details.setText(hook+"  ·  "+stamp(System.currentTimeMillis(),"HH:mm:ss")+msg);
                 String result=History.foreignSim(status);
                 sim.setText("foreignSim="+result);
                 sim.setTextColor(result.equals("0")?0xff85efc7:result.equals("—")?0xffd2e2f7:0xffffb284);
@@ -214,7 +217,7 @@ public class MainActivity extends Activity {
                 boolean recover=ready && asleep && !busy && interactive();
                 enter.setVisibility(recover?View.GONE:View.VISIBLE);
                 exit.setVisibility(recover?View.VISIBLE:View.GONE);
-                enter.setEnabled(ready&&!busy&&!recover);
+                enter.setEnabled(ready&&guarded&&!busy&&!recover);
                 enter.setAlpha(enter.isEnabled()?1f:0.45f);
                 exit.setEnabled(recover&&!busy);
                 refresh.setEnabled(true);

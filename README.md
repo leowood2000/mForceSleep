@@ -1,12 +1,36 @@
 # mForceSleep
 
-Manually activate Xiaomi PowerKeeper’s nighttime sleep policy during the day.
+Activate Xiaomi PowerKeeper’s nighttime sleep policy on demand.
 
-在白天一键息屏，触发小米「电量与性能」的夜间睡眠策略。亮屏后由系统恢复。睡眠期间可能断网，影响实时消息和无线 ADB。
+一键息屏，提前触发小米「电量与性能」的夜间睡眠策略。亮屏后由系统恢复。睡眠期间可能断网并暂停定位，影响实时消息、网络来电和无线 ADB。
 
-## 界面预览 · v0.6
+[下载 v0.7 APK](https://github.com/leowood2000/mForceSleep/releases/download/7-0.7/mForceSleep.apk) · [更新说明](https://github.com/leowood2000/mForceSleep/releases/tag/7-0.7) · [对应源码](https://github.com/leowood2000/mForceSleep/tree/7-0.7)
 
-REDMI K80 Pro 实机截图。[下载 v0.6](https://github.com/leowood2000/mForceSleep/releases/download/6-0.6/mForceSleep.apk) · [查看源码](https://github.com/leowood2000/mForceSleep/tree/6-0.6)
+## v0.7 · 跨夜恢复
+
+PowerKeeper 4.2.00 在夜间开始时会重新初始化睡眠状态。如果此前已经手动入睡，重新初始化可能清掉睡前的开关记录，导致亮屏后无法恢复。v0.7 只在同一次手动睡眠仍生效时跳过重复初始化。
+
+以系统夜间任务设在 23:00 为例，实际时间以手机配置为准。
+
+| 23:00 前的操作 | 系统夜间任务触发时 |
+| --- | --- |
+| 22:00 手动入睡，一直未退出 | 继续这次睡眠。次日亮屏时，系统按 22:00 的记录尝试恢复开关。 |
+| 22:00 手动入睡，22:30 已亮屏退出 | 正常执行小米夜间流程。 |
+| 未使用手动睡眠 | 正常执行小米夜间流程。 |
+
+23:00 是开始判断的时间，是否真正入睡还取决于充电、息屏时长、静止状态、定位活动等条件。模块不强制打开睡前已关闭的开关，也无法找回旧版已丢失的记录。
+
+### 安装和升级
+
+- **首次安装**　安装 APK，在 LSPosed 中启用模块，作用域只勾选「电量与性能」(`com.miui.powerkeeper`)。重启手机，在 Root 管理器中授权 mForceSleep。
+- **从官方 v0.6 升级**　签名相同，可直接覆盖安装。重启后确认首页显示「夜间保护已加载」。旧 Hook 仍在运行时，手动入睡按钮会暂时禁用。
+- **曾安装其他签名的版本（含 v0.8）**　无法直接覆盖。请先退出睡眠，保存需要的历史记录，停用并卸载旧模块，再按首次安装步骤操作。
+
+点击「立即进入小米睡眠」后手机会息屏。亮屏后系统自动恢复，若仍显示睡眠中，可刷新状态并使用「手动恢复正常状态」。卸载前请先退出睡眠并停用模块。
+
+## 界面预览
+
+下图为 REDMI K80 Pro 上的 v0.6 界面。v0.7 增加了夜间保护加载提示。
 
 <p align="center">
   <img src="screenshots/home-v0.6.png" width="42%" alt="主页：模块状态、外卡判定和进入睡眠按钮">
@@ -16,9 +40,13 @@ REDMI K80 Pro 实机截图。[下载 v0.6](https://github.com/leowood2000/mForce
 - **外卡判定**　`foreignSim` 显示 PowerKeeper 返回的外卡计数。0 表示未识别到外卡，1 表示识别到一张，横线表示未取得结果。该值不保证今晚一定进入睡眠。
 - **最近 10 次睡眠**　根据系统日志配对进入和恢复时间，包含手动与自动睡眠。总时长统计全部记录。累计耗电按每次起止电量百分比之差相加，排除充电、电量回升和数据不全的记录。0% 表示整数电量未下降。记录时长代表策略生效时间，无法据此确定 CPU 深睡时长。
 
-## 适配范围
+## 适配范围与实测
 
-实验项目。原型在 REDMI K80 Pro、OS2.0.15.0.VOMCNXM、Android 15、PowerKeeper 4.2.00、KernelSU 和 LSPosed 2.1.0 上验证过进入和亮屏恢复。未测长期省电效果。其他版本内部消息编号可能不同，请勿盲用。
+实验项目，适配 REDMI K80 Pro、OS2.0.15.0.VOMCNXM、Android 15、PowerKeeper 4.2.00。其他版本的内部消息编号和字段可能不同。
+
+v0.7 在实机上手动入睡后，提前发送了与定时任务相同的 `enter_night` 广播。系统保留了睡前记录。亮屏后 Wi-Fi、定位和两张 SIM 卡的数据开关均已恢复，蓝牙全程保持开启。退出睡眠后再次发送广播，模块未拦截，系统重新安排了 23:00 的任务。
+
+本次未改系统时间，尚未实测整夜定时入睡、蓝牙从关闭到恢复或长期省电效果。
 
 ## 睡眠期间会发生什么
 
@@ -75,17 +103,19 @@ REDMI K80 Pro 实机截图。[下载 v0.6](https://github.com/leowood2000/mForce
 
 **实测记录**　一次持续 10 分 41 秒的手动睡眠中，Wi-Fi 和移动数据关闭，蓝牙总开关保持开启。亮屏触发恢复后，系统先开启 Wi-Fi，再恢复移动数据。蓝牙保持开启不代表每台外设都能全程保持连接。
 
-## 使用
+## 工作原理与排查
 
-1. 安装 APK，在 LSPosed 中启用，只勾选电量与性能（com.miui.powerkeeper），重启设备。
-2. 在 Root 管理器中授权 mForceSleep。确认模块已加载后，点击「立即进入小米睡眠」。
-3. 亮屏后系统自动恢复。若仍显示睡眠中，请刷新状态，必要时使用手动恢复按钮。卸载前先恢复并关闭模块。
+模块在 `PhoneSleepModeController` 的 Handler 线程执行手动入睡，临时放行 `hasTimeToSleep` 并设置 `mForceSleep`，在 `finally` 中还原。入睡成功后，模块跟踪该次睡眠的状态，只拦截会重置这次记录的定时夜间初始化。亮屏、充电和清晨退出仍由系统处理。
 
-公开版包名为 io.github.leowood2000.mforcesleep。
+可在亮屏联网后通过 ADB 检查模块状态。
 
-## 工作原理
+```sh
+adb shell dumpsys activity service com.miui.powerkeeper/.statemachine.PowerStateMachineService --mfs-status
+```
 
-模块在 PhoneSleepModeController 的 Handler 线程调用夜间初始化和睡眠检查，临时放行 hasTimeToSleep 并设置 mForceSleep，在 finally 中还原。App 通过具备系统 dump 权限的命令通道控制模块。不会保证 CPU 硬件深睡。
+`nightGuard=ready` 表示夜间保护已加载。`skippedNights` 统计当前 PowerKeeper 进程跳过重复初始化的次数，进程重启后清零。当前是否处于睡眠以 `asleep` 为准，`last` 仅表示上一次手动操作的结果。
+
+模块包名为 `io.github.leowood2000.mforcesleep`。
 
 ## 构建
 

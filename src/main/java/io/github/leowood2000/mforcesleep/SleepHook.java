@@ -10,12 +10,33 @@ import de.robv.android.xposed.callbacks.XC_LoadPackage;
 public class SleepHook implements IXposedHookLoadPackage {
     private static final String BASE = "com.miui.powerkeeper.statemachine.";
     private static final ThreadLocal<Boolean> manual = new ThreadLocal<>();
+    private static final String GUARD = "io.github.leowood2000.mforcesleep.nightGuard";
+    private static volatile int skippedNights;
     private static volatile String last = "尚未执行";
     private static volatile boolean busy;
     public void handleLoadPackage(XC_LoadPackage.LoadPackageParam pkg) throws Throwable {
         if (!pkg.packageName.equals("com.miui.powerkeeper") || !pkg.processName.equals(pkg.packageName)) return;
         final Class<?> phone = XposedHelpers.findClass(BASE + "PhoneSleepModeController", pkg.classLoader);
         final Class<?> base = XposedHelpers.findClass(BASE + "SleepModeControllerNew", pkg.classLoader);
+        // Check on the same queue as enter/exit, before resetThreshold() wipes
+        // previous/restore. The manual ENTER_NIGHT already set the day alarm.
+        XposedHelpers.findAndHookMethod(phone.getName() + "$SleepHandler", pkg.classLoader,
+                "handleMessage", Message.class, new XC_MethodHook() {
+            protected void beforeHookedMethod(MethodHookParam p) {
+                Message msg = (Message) p.args[0];
+                if (msg.what != NightGuard.ENTER_NIGHT) return;
+                NightGuard guard = (NightGuard) XposedHelpers.getAdditionalInstanceField(p.thisObject, GUARD);
+                if (guard == null) return;
+                if (guard.skip(msg.what, msg.arg1, Boolean.TRUE.equals(manual.get()))) {
+                    p.setResult(null);
+                    skippedNights++;
+                    XposedBridge.log("mForceSleep: skipped duplicate enter_night during manual sleep");
+                } else {
+                    // This initialization may reuse the same state array.
+                    XposedHelpers.removeAdditionalInstanceField(p.thisObject, GUARD);
+                }
+            }
+        });
         XposedHelpers.findAndHookMethod(phone, "hasTimeToSleep", new XC_MethodHook() {
             protected void beforeHookedMethod(MethodHookParam p) {
                 if (Boolean.TRUE.equals(manual.get())) p.setResult(true);
@@ -37,6 +58,7 @@ public class SleepHook implements IXposedHookLoadPackage {
                     }
                     if (command.equals("--mfs-status")) {
                         out.println("MFS hook=ready asleep=" + XposedHelpers.callMethod(controller, "isInSleep") + " busy=" + busy);
+                        out.println("nightGuard=ready skippedNights=" + skippedNights);
                         out.println("last=" + last);
                         out.println("SleepState=" + XposedHelpers.getObjectField(controller, "mSleepState"));
                         return;
@@ -66,7 +88,8 @@ public class SleepHook implements IXposedHookLoadPackage {
             if (enter) {
                 manual.set(true);
                 XposedHelpers.setBooleanField(c, "mForceSleep", true);
-                Message night = Message.obtain(); night.what = 6; night.arg1 = 1048576; night.arg2 = -1;
+                Message night = Message.obtain(); night.what = NightGuard.ENTER_NIGHT;
+                night.arg1 = NightGuard.CLOCK_REASON; night.arg2 = -1;
                 h.handleMessage(night); night.recycle();
                 Message check = Message.obtain(); check.what = 9;
                 h.handleMessage(check); check.recycle();
@@ -75,6 +98,12 @@ public class SleepHook implements IXposedHookLoadPackage {
                 h.handleMessage(day); day.recycle();
             }
             boolean asleep = Boolean.TRUE.equals(XposedHelpers.callMethod(c, "isInSleep"));
+            if (enter && asleep) {
+                Object state = XposedHelpers.getObjectField(c, "mSleepState");
+                XposedHelpers.setAdditionalInstanceField(h, GUARD, new NightGuard(
+                        (int[]) XposedHelpers.getObjectField(state, "state"),
+                        XposedHelpers.getIntField(state, "index")));
+            }
             last = enter ? (asleep ? "已进入小米睡眠" : "未进入睡眠，请检查系统状态") : (asleep ? "恢复失败" : "已执行原生恢复");
         } catch (Throwable e) { last = "执行失败: " + e; XposedBridge.log(e); }
         finally { manual.remove(); XposedHelpers.setBooleanField(c, "mForceSleep", old); busy = false; }
